@@ -1047,7 +1047,7 @@ const upd={
     [['lTop',4+20*a],['lCell',.7+5*a+1.6],['lBot',.35]].forEach(([id,z])=>{const el=$('#'+id),[x,y]=P(-10,7.5,z),ln=el.querySelector('line'),c=el.querySelector('circle'),tx=el.querySelector('text');
       ln.setAttribute('x1',x);ln.setAttribute('x2',x-46);ln.setAttribute('y1',y);ln.setAttribute('y2',y);c.setAttribute('cx',x);c.setAttribute('cy',y);tx.setAttribute('x',x-54);tx.setAttribute('y',y+5);
       el.setAttribute('opacity',ss(.08,.18,p)*(1-ss(.8,.9,p)))});
-    $('#readout').setAttribute('opacity',ss(.78,.86,p));$('#wT').textContent=(ss(.82,.98,p)*2.364).toFixed(3)+' kg';
+    $('#readout').setAttribute('opacity',ss(.78,.86,p));$('#wT').textContent=(ss(.8,.88,p)*2.364).toFixed(3)+' kg';
   },
   flow(p){const f=ss(.12,.8,p)*flow.n;flow.nodes.forEach((n,i)=>n.setAttribute('opacity',.25+.75*clamp(f-i)));
     const mq=ss(.8,.92,p);$('#mq').setAttribute('opacity',mq);$('#mqT').setAttribute('opacity',mq);flow.path.style.opacity=.2+.8*ss(.1,.3,p)},
