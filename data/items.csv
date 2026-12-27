@@ -1,0 +1,7 @@
+item,name_ar,name_en,unit,colour,use_per_unit,unit_cost,order_cost,holding_rate,lead_days,lead_sd,gross_kg,tare_kg,unit_kg,on_order,on_order_days,pack
+paint_blue,دهان أزرق,Blue paint,kg,blue,0.12,28,250,0.25,4,1.0,412,12,1,0,0,20
+paint_green,دهان أخضر,Green paint,kg,green,0.12,30,250,0.25,4,1.0,206,12,1,0,0,20
+paint_yellow,دهان أصفر,Yellow paint,kg,yellow,0.12,34,250,0.25,5,1.0,82,12,1,400,3,20
+wire,سلك لحام,Welding wire,kg,,0.03,18,180,0.22,6,1.5,318,8,1,0,0,15
+bolts,براغي,Bolts,pcs,,4,0.35,150,0.22,3,0.5,170,10,0.012,0,0,1000
+carton,كرتون,Cartons,pcs,,0.1,4.5,120,0.22,3,0.5,520,20,0.4,0,0,50
