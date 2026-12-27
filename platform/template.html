@@ -26,7 +26,7 @@ section{padding:44px 0 0}
 .tile b{display:block;font-size:30px;line-height:1.3;font-weight:600}
 .tile>span{color:var(--muted);font-size:14px;display:block;line-height:1.5}
 .n{direction:ltr;unicode-bidi:isolate;display:inline-block}
-.row{display:grid;grid-template-columns:120px 1fr 130px;gap:12px;align-items:center;padding:7px 0}
+.row{display:grid;grid-template-columns:150px 1fr 130px;gap:12px;align-items:center;padding:7px 0}
 .row .track{height:18px}
 .row i{display:block;height:100%;border-radius:4px;border-start-start-radius:0;border-end-start-radius:0;background:var(--grey)}
 .row.hot i{background:var(--blue)}.row.hot{font-weight:600}
@@ -59,7 +59,7 @@ footer{padding-block:48px;color:var(--muted);font-size:14px}
 <script>
 const D=/*DATA*/null;
 const COL={blue:'#3987e5',green:'#199e70',yellow:'#c98500'};
-let ar=true,plan='opt',cut=null,margin=8;
+let ar=true,level=0,plan='robust',cut=null,margin=8;
 const T=(a,e)=>ar?a:e, $=s=>document.querySelector(s);
 const f=(x,d=0)=>x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const n=(x,d=0,u='')=>`<span class="n">${f(x,d)}${u}</span>`, pc=(x,d=0)=>n(x*100,d,'%');
@@ -71,7 +71,7 @@ const st=D.stations,B=st.find(s=>s.id===D.bottleneck),P=D.plans,top1=D.pareto[0]
 // The schedule only informs the what-if when it acts on the bottleneck's main loss.
 const linked=B.id===D.setup_station&&top1.reason==='changeover';
 if(B.id!==D.setup_station)R.changeover=['تجهيز المكينة','Changeover'];
-const setupCut=linked&&P.fifo.setup_min?1-P.opt.setup_min/P.fifo.setup_min:0;
+const setupCut=linked&&P.fifo.setup_min?1-P.robust.setup_min/P.fifo.setup_min:0;
 cut=Math.max(0,Math.round(setupCut*100));
 const hrs=D.planned_min/60;
 const cap=(s,extra)=>s.capacity_per_hour*(s.run_min+extra)/s.run_min;
@@ -90,16 +90,17 @@ function render(){
   document.documentElement.lang=ar?'ar':'en';document.documentElement.dir=ar?'rtl':'ltr';
   $('#lang').textContent=ar?'English':'العربية';
   const mx=Math.max(...st.map(s=>s.capacity_per_hour)),g=gain(cut),q=D.spc,al=q.points.filter(p=>p.alarm);
-  const saved=P.fifo.makespan-P.opt.makespan;
+  const X=D.stress[level].plans,N=D.stress[0].plans,saved=N.fifo.finish_mean-N.robust.finish_mean;
+  const names=[['fifo',T('حسب وصول الطلب','As received')],['edd',T('الأقرب موعداً','Earliest due')],['opt',T('المثلى على الورق','Optimal on paper')],['robust',T('المتينة (موصى بها)','Robust (recommended)')]];
   $('#app').innerHTML=`
   <h1>${T(`محطة ${S(B)} تحدد سرعة المصنع كله`,`${S(B)} sets the pace of the whole factory`)}</h1>
-  <p class="sub">${T(`أكبر سبب لتوقفها هو ${w(R,top1.reason)}. إعادة ترتيب الطلبات المفتوحة تنهيها أبكر بـ ${n(saved/60,1)} ساعة، بدون شراء أي معدات.`,`Its largest loss is ${w(R,top1.reason).toLowerCase()}. Re-sequencing the open orders finishes them ${n(saved/60,1)} hours sooner, with no new equipment.`)}</p>
+  <p class="sub">${T(`أكبر سبب لتوقفها هو ${w(R,top1.reason)}. إعادة ترتيب الطلبات المفتوحة تنهيها أبكر بـ ${n(saved/60,1)} ساعة في المتوسط، حتى مع الأعطال، بدون شراء أي معدات.`,`Its largest loss is ${w(R,top1.reason).toLowerCase()}. Re-sequencing the open orders finishes them ${n(saved/60,1)} hours sooner on average, breakdowns included, with no new equipment.`)}</p>
   <p class="sim">${T(`بيانات محاكاة لمصنع افتراضي، ${D.days} يوم عمل`,`Simulated data for a virtual factory, ${D.days} working days`)}</p>
   <div class="tiles">
   ${tile(n(B.capacity_per_hour,1),T('قطعة سليمة في الساعة، طاقة الخط الحالية','good units per hour, current line capacity'))}
   ${tile(pc(B.oee),T(`كفاءة محطة ${S(B)} الكلية (OEE)`,`${S(B)} OEE`))}
-  ${tile(`${n(P.fifo.late)} ← ${n(P.opt.late)}`.replace('←',ar?'←':'→'),T('طلبات متأخرة، قبل وبعد التحسين','late orders, before and after'))}
-  ${tile(`${n(P.fifo.setups)} ← ${n(P.opt.setups)}`.replace('←',ar?'←':'→'),T('مرات تغيير اللون، قبل وبعد','colour changes, before and after'))}
+  ${tile(`${n(N.fifo.late_orders,1)} ← ${n(N.robust.late_orders,1)}`.replace('←',ar?'←':'→'),T('متوسط الطلبات المتأخرة مع الأعطال، قبل وبعد','average late orders with breakdowns, before and after'))}
+  ${tile(`${n(P.fifo.setups)} ← ${n(P.robust.setups)}`.replace('←',ar?'←':'→'),T('مرات تغيير اللون، قبل وبعد','colour changes, before and after'))}
   </div>
 
   <section><h2>${T('القياس: طاقة كل محطة','Measure: capacity of each station')}</h2>
@@ -112,14 +113,21 @@ function render(){
   <div class="card">${D.pareto.map((p,i)=>row(w(R,p.reason),p.minutes/top1.minutes,`${n(p.minutes/60)} ${T('ساعة','h')} <small>${T('تراكمي','cum.')} ${pc(p.cumulative)}</small>`,!i)).join('')}</div></section>
 
   <section><h2>${T('التحسين: ترتيب الطلبات','Improve: order sequence')}</h2>
-  <p class="sub">${P.opt.proven?T('الخطة المثلى مثبتة رياضياً: أقل تأخير ممكن، ثم أقصر وقت إنجاز.','The optimal plan is mathematically proven: least possible lateness, then the shortest finish time.'):T('أفضل خطة وُجدت خلال الوقت المحدد، ولم يثبت أنها المثلى.','Best plan found in the time limit; not proven optimal.')}</p>
-  <div class="bar" role="group">${[['fifo',T('حسب وصول الطلب','As received')],['edd',T('الأقرب موعداً','Earliest due')],['opt',T('الخطة المثلى','Optimal')]].map(([k,l])=>`<button data-p="${k}" aria-pressed="${k===plan}">${l}</button>`).join('')}</div>
+  <p class="sub">${T('الجدول هنا بدون أعطال مفاجئة. ','This schedule assumes no surprise breakdowns. ')}${P.opt.proven?T('الخطة المثلى على الورق مثبتة رياضياً: أقل تأخير، ثم أقصر وقت إنجاز. المتينة اختيرت لأنها تتحمل الأعطال.','The plan that is optimal on paper is mathematically proven: least lateness, then shortest finish. The robust plan was chosen to withstand breakdowns.'):T('خطة الورق هي أفضل ما وُجد في الوقت المحدد، ولم يثبت أنها المثلى.','The paper plan is the best found in the time limit, not proven optimal.')}</p>
+  <div class="bar" role="group">${names.map(([k,l])=>`<button data-p="${k}" aria-pressed="${k===plan}">${l}</button>`).join('')}</div>
   <div class="card"><div class="legend">${Object.keys(COL).filter(k=>P.opt.bars.some(b=>b.colour===k)).map(k=>`<span><i style="background:${COL[k]}"></i>${T('دهان','')} ${w(C,k)}</span>`).join('')}<span>${T('! طلب متأخر','! late order')}</span><span>${T('المحور بالساعات','Axis in hours')}</span></div><div class="scroll" dir="ltr"><div id="gantt" style="min-width:760px"></div></div>
   ${det(T('جدول الطلبات','Order table'),table([T('الطلب','Order'),T('القطع','Units'),T('اللون','Colour'),T('ينتهي (ساعة)','Ends (h)'),T('الموعد (ساعة)','Due (h)'),T('التأخير (ساعة)','Late (h)')],P[plan].bars.map(b=>[`<span class="n">${esc(b.id)}</span>`,n(b.units),w(C,b.colour),n(b.times.at(-1)[1]/60,1),n(b.due/60,1),b.tardy?n(b.tardy/60,1):'–'])))}</div>
-  <div class="card">${table([T('الخطة','Plan'),T('إنهاء كل الطلبات','All orders done'),T('طلبات متأخرة','Late orders'),T('مجموع التأخير','Total lateness'),T('تغيير اللون','Colour changes')],[['fifo',T('حسب وصول الطلب','As received')],['edd',T('الأقرب موعداً','Earliest due')],['opt',T('الخطة المثلى','Optimal')]].map(([k,l])=>[l,n(P[k].makespan/60,1)+T(' ساعة',' h'),n(P[k].late),n(P[k].tardiness/60,1)+T(' ساعة',' h'),n(P[k].setups)]))}</div></section>
+  <div class="card">${table([T('الخطة','Plan'),T('إنهاء كل الطلبات','All orders done'),T('طلبات متأخرة','Late orders'),T('مجموع التأخير','Total lateness'),T('تغيير اللون','Colour changes')],names.map(([k,l])=>[l,n(P[k].makespan/60,1)+T(' ساعة',' h'),n(P[k].late),n(P[k].tardiness/60,1)+T(' ساعة',' h'),n(P[k].setups)]))}</div></section>
+
+  <section><h2>${T('اختبار الخطة مع الأعطال','Stress test: do the plans survive breakdowns?')}</h2>
+  <p class="sub">${T(`متوسط الطلبات المتأخرة من ${n(P.fifo.bars.length)}، في ${n(D.runs)} أسبوع محاكاة. الخطة المثلى على الورق تسلّم كل شيء في موعده في ${pc(X.opt.all_on_time)} من الأسابيع فقط، لأنها بدون هامش للأعطال.`,`Average late orders out of ${n(P.fifo.bars.length)}, over ${n(D.runs)} simulated weeks. The plan that is optimal on paper delivers everything on time in only ${pc(X.opt.all_on_time)} of weeks, because it leaves no slack for breakdowns.`)}</p>
+  <div class="bar" role="group">${D.stress.map((x,i)=>`<button data-l="${i}" aria-pressed="${i===level}">${[T('أعطال عادية','Usual breakdowns'),T('أكثر بـ 50%','50% more'),T('الضعف','Double')][i]}</button>`).join('')}</div>
+  <div class="card">${names.map(([k,l])=>row(l,X[k].late_orders/D.stress.at(-1).plans.fifo.late_orders,`${n(X[k].late_orders,1)} ${T('طلب','orders')}`,k==='robust')).join('')}
+  <div style="margin-top:14px">${table([T('الخطة','Plan'),T('كل الطلبات في موعدها','All on time'),T('متوسط مجموع التأخير','Mean total lateness'),T('متوسط الإنهاء','Mean finish'),T('الإنهاء في 90% من الأسابيع قبل','90% of weeks finish by')],names.map(([k,l])=>[l,pc(X[k].all_on_time),n(X[k].lateness/60,1)+T(' ساعة',' h'),n(X[k].finish_mean/60,1)+T(' ساعة',' h'),n(X[k].finish_p90/60,1)+T(' ساعة',' h')]))}</div>
+  <p class="sub" style="margin-top:12px;font-size:14px">${T(`المتينة هدفها أقل مجموع تأخير، وقاعدة أخرى ممكن تتفوق عليها في نسبة "كل الطلبات في موعدها". متوسط الإصلاح ${n(D.mttr)} دقيقة، وهو افتراض.`,`The robust plan targets the lowest total lateness, so another rule can still beat it on "all on time". Mean repair time of ${n(D.mttr)} minutes is an assumption.`)}</p></div></section>
 
   <section><h2>${T('ماذا لو؟','What if?')}</h2>
-  <p class="sub">${T(`كم يزيد إنتاج الشهر إذا قلّ وقت ${w(R,top1.reason)}؟${linked?` البداية ${n(Math.round(setupCut*100),0,'%')}، وهي نسبة التخفيض في الخطة المثلى، بافتراض أنها تتكرر طول الشهر.`:''}`,`How much more could the month produce if ${w(R,top1.reason).toLowerCase()} time fell?${linked?` It starts at ${n(Math.round(setupCut*100),0,'%')}, the cut achieved by the optimal plan, assuming that holds all month.`:''}`)}</p>
+  <p class="sub">${T(`كم يزيد إنتاج الشهر إذا قلّ وقت ${w(R,top1.reason)}؟${linked?` البداية ${n(Math.round(setupCut*100),0,'%')}، وهي نسبة التخفيض في الخطة المتينة، بافتراض أنها تتكرر طول الشهر.`:''}`,`How much more could the month produce if ${w(R,top1.reason).toLowerCase()} time fell?${linked?` It starts at ${n(Math.round(setupCut*100),0,'%')}, the cut achieved by the robust plan, assuming that holds all month.`:''}`)}</p>
   <div class="card what"><div><label>${T('تخفيض وقت','Cut in')} ${w(R,top1.reason).toLowerCase()}: <b id="cv"></b><input id="cut" type="range" min="0" max="100" value="${cut}"></label>
   <label>${T('ربح القطعة (ريال، افتراض تعدّله)','Profit per unit (SAR, your assumption)')}<input id="mg" type="number" min="0" step="0.5" value="${margin}"></label></div><div id="wout" aria-live="polite"></div></div></section>
 
@@ -128,6 +136,7 @@ function render(){
   <div class="card"><div id="spc"></div>${det(T('جدول القياسات','Measurements table'),table([T('العينة','Sample'),T('المتوسط (ميكرون)','Mean (µm)'),T('المدى','Range'),T('إنذار','Alarm')],q.points.map(p=>[n(p.n),n(p.mean,1),n(p.range,1),p.alarm||p.range_alarm?T('نعم','Yes'):'–'])))}</div></section>`;
   $('#foot').innerHTML=T('الحسابات بـ Python وOR-Tools. لتحليل مصنع حقيقي، استبدل ملفات CSV في مجلد data وأعد التشغيل.','Computed with Python and OR-Tools. To analyse a real line, replace the CSV files in the data folder and rebuild.');
   document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{plan=b.dataset.p;const y=scrollY;render();scrollTo(0,y);$(`[data-p=${plan}]`).focus({preventScroll:true})});
+  document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{level=+b.dataset.l;const y=scrollY;render();scrollTo(0,y);$(`[data-l="${level}"]`).focus({preventScroll:true})});
   $('#cut').oninput=e=>{cut=+e.target.value;what()};$('#mg').oninput=e=>{margin=Math.max(0,+e.target.value||0);what()};
   what();draw();
 }

@@ -1,9 +1,10 @@
 import itertools
 import random
 
+import numpy as np
 import pytest
 
-from quantix_os import diagnose, sample, schedule
+from quantix_os import diagnose, sample, schedule, simulate
 from quantix_os.build import analyse
 
 
@@ -44,3 +45,36 @@ def test_sample_pipeline(tmp_path):
     d = analyse(tmp_path)
     assert d["bottleneck"] == "paint"
     assert d["plans"]["opt"]["tardiness"] <= min(d["plans"][k]["tardiness"] for k in ("fifo", "edd"))
+
+
+def _case():
+    r = random.Random(3)
+    jobs = [{"id": str(i), "units": 1, "colour": r.choice("xyz"), "due": r.randint(60, 250),
+             "p": [r.randint(5, 40) for _ in range(3)]} for i in range(6)]
+    rows = [{"id": s, "base_min": 1000, "stops": {"breakdown": 100, "changeover": 0}} for s in "abc"]
+    return jobs, rows
+
+
+def test_simulation_without_randomness_equals_schedule():
+    jobs, _ = _case()
+    seq = [3, 1, 5, 0, 2, 4]
+    late, finish = simulate.run(np.array([[j["p"] for j in jobs]], float), jobs, seq, 1, 20)
+    e = schedule.evaluate(jobs, seq, 1, 20)
+    assert (late.sum(), finish[0]) == (e["tardiness"], e["makespan"])
+
+
+def test_random_times_average_to_plan():
+    jobs, rows = _case()
+    t = simulate.scenarios(jobs, rows, "b", 100_000, seed=1)
+    assert t.mean(axis=0) == pytest.approx(np.array([j["p"] for j in jobs]), rel=0.03)
+
+
+def test_robust_never_worse_than_its_starts():
+    jobs, rows = _case()
+    t = simulate.scenarios(jobs, rows, "b", 200, seed=1)
+    starts = [schedule.fifo(jobs), schedule.edd(jobs)]
+
+    def lateness(s):
+        return simulate.run(t, jobs, s, 1, 20)[0].sum(axis=1).mean()
+
+    assert lateness(simulate.robust(t, jobs, starts, 1, 20)) <= min(map(lateness, starts))

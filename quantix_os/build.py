@@ -2,11 +2,12 @@
 import json
 from pathlib import Path
 
-from . import diagnose, sample, schedule
+from . import diagnose, sample, schedule, simulate
 
 ROOT = Path(__file__).resolve().parent.parent
 SETUP_STATION, SETUP_MIN = "paint", 35
 LSL, USL = 60, 100
+LEVELS, RUNS = (1.0, 1.5, 2.0), 5000  # breakdown levels and simulated weeks for each
 
 
 def analyse(folder):
@@ -21,7 +22,19 @@ def analyse(folder):
         "edd": schedule.evaluate(jobs, schedule.edd(jobs), paint, SETUP_MIN),
         "opt": schedule.optimise(jobs, paint, SETUP_MIN),
     }
+    index = {j["id"]: i for i, j in enumerate(jobs)}
+    seqs = {k: [index[b["id"]] for b in p["bars"]] for k, p in plans.items()}
+    # Chosen on one set of random weeks, judged below on different ones.
+    train = simulate.scenarios(jobs, st, SETUP_STATION, 400, seed=11)
+    seqs["robust"] = simulate.robust(train, jobs, list(seqs.values()), paint, SETUP_MIN)
+    plans["robust"] = schedule.evaluate(jobs, seqs["robust"], paint, SETUP_MIN)
+    stress = []
+    for level in LEVELS:
+        times = simulate.scenarios(jobs, st, SETUP_STATION, RUNS, seed=99, level=level)
+        stress.append({"level": level, "plans": {
+            k: simulate.summary(times, jobs, s, paint, SETUP_MIN) for k, s in seqs.items()}})
     return {
+        "stress": stress, "runs": RUNS, "mttr": simulate.MTTR,
         "days": len({r["day"] for r in rows["production"]}),
         "planned_min": sum(float(r["planned_min"]) for r in rows["production"] if r["station"] == bn["id"]),
         "stations": st, "bottleneck": bn["id"], "pareto": diagnose.pareto(bn["stops"]),
@@ -44,6 +57,9 @@ def main():
           [(p["n"], p["alarm"]) for p in result["spc"]["points"] if p["alarm"]])
     for name, p in result["plans"].items():
         print(name, {k: v for k, v in p.items() if k != "bars"}, " ".join(b["id"] for b in p["bars"]))
+    for s in result["stress"]:
+        for name, v in s["plans"].items():
+            print(s["level"], name, {k: round(x, 2) for k, x in v.items()})
 
 
 if __name__ == "__main__":
