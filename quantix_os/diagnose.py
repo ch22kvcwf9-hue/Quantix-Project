@@ -7,7 +7,14 @@ A2, D3, D4, D2 = 0.577, 0.0, 2.114, 2.326  # control-chart constants, n = 5
 
 def read(path):
     with open(path, newline="", encoding="utf-8-sig") as f:
-        return list(csv.DictReader(f))
+        rows = list(csv.DictReader(f))
+    if not rows:
+        raise ValueError(f"{path} has no data rows")
+    empty = [(n, k) for n, r in enumerate(rows, 2) for k, v in r.items()
+             if v is None or (v.strip() == "" and k != "colour")]
+    if empty:
+        raise ValueError(f"{path}, line {empty[0][0]}: missing value for {empty[0][1]}")
+    return rows
 
 
 def stations(station_rows, production, downtime):

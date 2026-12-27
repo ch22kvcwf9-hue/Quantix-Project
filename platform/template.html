@@ -32,6 +32,8 @@ section{padding:44px 0 0}
 .row.hot i{background:var(--blue)}.row.hot{font-weight:600}
 .row .v{font-size:14px;font-variant-numeric:tabular-nums}
 .v small{color:var(--muted);font-size:13px;font-weight:400}
+.rel{position:relative}.rel u{position:absolute;top:-4px;bottom:-4px;width:2px;background:#fff}
+.todo{padding-inline-start:22px}.todo li{padding:5px 0}.todo li::marker{color:var(--teal);font-weight:600}
 .scroll{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}
@@ -73,6 +75,7 @@ const linked=B.id===D.setup_station&&top1.reason==='changeover';
 if(B.id!==D.setup_station)R.changeover=['تجهيز المكينة','Changeover'];
 const setupCut=linked&&P.fifo.setup_min?1-P.robust.setup_min/P.fifo.setup_min:0;
 cut=Math.max(0,Math.round(setupCut*100));
+const I=D.inventory,item=id=>I.items.find(x=>x.id===id);
 const hrs=D.planned_min/60;
 const cap=(s,extra)=>s.capacity_per_hour*(s.run_min+extra)/s.run_min;
 function gain(p){
@@ -103,6 +106,8 @@ function render(){
   ${tile(`${n(P.fifo.setups)} ← ${n(P.robust.setups)}`.replace('←',ar?'←':'→'),T('مرات تغيير اللون، قبل وبعد','colour changes, before and after'))}
   </div>
 
+  <section><h2>${T('قرارات اليوم','Decisions for today')}</h2><div class="card"><ol class="todo">${todo().map(x=>`<li>${x}</li>`).join('')}</ol></div></section>
+
   <section><h2>${T('القياس: طاقة كل محطة','Measure: capacity of each station')}</h2>
   <p class="sub">${T('قطع سليمة في الساعة إذا اشتغلت المحطة لحالها. المحطة الأبطأ هي الاختناق، والباقي ينتظرها.','Good units per hour if the station ran on its own. The slowest is the bottleneck; the others wait for it.')}</p>
   <div class="card">${st.map(s=>row(S(s),s.capacity_per_hour/mx,`${n(s.capacity_per_hour,1)} <small>${T('انتظار','waits')} ${pc(s.waiting_share)}</small>`,s===B)).join('')}
@@ -126,6 +131,13 @@ function render(){
   <div style="margin-top:14px">${table([T('الخطة','Plan'),T('كل الطلبات في موعدها','All on time'),T('متوسط مجموع التأخير','Mean total lateness'),T('متوسط الإنهاء','Mean finish'),T('الإنهاء في 90% من الأسابيع قبل','90% of weeks finish by')],names.map(([k,l])=>[l,pc(X[k].all_on_time),n(X[k].lateness/60,1)+T(' ساعة',' h'),n(X[k].finish_mean/60,1)+T(' ساعة',' h'),n(X[k].finish_p90/60,1)+T(' ساعة',' h')]))}</div>
   <p class="sub" style="margin-top:12px;font-size:14px">${T(`المتينة هدفها أقل مجموع تأخير، وقاعدة أخرى ممكن تتفوق عليها في نسبة "كل الطلبات في موعدها". متوسط الإصلاح ${n(D.mttr)} دقيقة، وهو افتراض.`,`The robust plan targets the lowest total lateness, so another rule can still beat it on "all on time". Mean repair time of ${n(D.mttr)} minutes is an assumption.`)}</p></div></section>
 
+  <section><h2>${T('المخزون: متى تطلب وكم','Inventory: when to order and how much')}</h2>
+  <p class="sub">${T('المخزون محسوب من وزن الرف الذكي (كوانتكس)، والأوزان هنا محاكاة. الشريط يوضح كم يوم يكفي الموجود والقادم، والخط هو نقطة إعادة الطلب.','Stock is calculated from the Quantix smart-shelf weight, simulated here. Bars show how many days the stock on hand and on order will last; the line marks the reorder point.')}</p>
+  <div class="card">${stockRows()}
+  <div style="margin-top:14px">${table([T('الصنف','Item'),T('على الرف','On shelf'),T('قادم','On order'),T('نقطة إعادة الطلب','Reorder point'),T('كمية الطلبية','Order quantity'),T('اطلب الآن','Order now')],I.items.map(i=>[S(i),n(i.stock)+' '+U(i),i.on_order?n(i.on_order):'–',n(i.rop),n(i.q),i.order?`<b>${n(i.order)}</b>`:'–']))}</div></div>
+  <div class="card">${table([T('سنة محاكاة، كل الأصناف','Simulated year, all items'),T('أيام نقص','Days short'),T('تكلفة الطلب والتخزين','Ordering and holding cost')],[[T('طلبية شهرية بدون مخزون أمان','Monthly order, no safety stock'),n(I.habit.short_days,1),n(I.habit.cost)+T(' ريال',' SAR')],[T('سياسة كوانتكس','Quantix policy'),n(I.policy.short_days,1),n(I.policy.cost)+T(' ريال',' SAR')]])}
+  <p class="sub" style="margin-top:12px;font-size:14px">${T(`أيام النقص مجموعة على كل الأصناف. الكميات محسوبة مع بعض بحيث ما يتجاوز متوسط قيمة المخزون ${n(I.capital)} ريال (افتراض). بدون هذا الحد يوصل ${n(I.capital_free)} ريال.`,`Days short are summed over all items. Quantities are chosen together so average stock value stays within SAR ${n(I.capital)} (an assumption). Without that limit it would reach SAR ${n(I.capital_free)}.`)}</p></div></section>
+
   <section><h2>${T('ماذا لو؟','What if?')}</h2>
   <p class="sub">${T(`كم يزيد إنتاج الشهر إذا قلّ وقت ${w(R,top1.reason)}؟${linked?` البداية ${n(Math.round(setupCut*100),0,'%')}، وهي نسبة التخفيض في الخطة المتينة، بافتراض أنها تتكرر طول الشهر.`:''}`,`How much more could the month produce if ${w(R,top1.reason).toLowerCase()} time fell?${linked?` It starts at ${n(Math.round(setupCut*100),0,'%')}, the cut achieved by the robust plan, assuming that holds all month.`:''}`)}</p>
   <div class="card what"><div><label>${T('تخفيض وقت','Cut in')} ${w(R,top1.reason).toLowerCase()}: <b id="cv"></b><input id="cut" type="range" min="0" max="100" value="${cut}"></label>
@@ -139,6 +151,22 @@ function render(){
   document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{level=+b.dataset.l;const y=scrollY;render();scrollTo(0,y);$(`[data-l="${level}"]`).focus({preventScroll:true})});
   $('#cut').oninput=e=>{cut=+e.target.value;what()};$('#mg').oninput=e=>{margin=Math.max(0,+e.target.value||0);what()};
   what();draw();
+}
+const U=i=>i.unit==='pcs'?T('حبة','pcs'):i.unit==='kg'?T('كجم','kg'):esc(i.unit);
+const iso=x=>`<span class="n">${esc(x)}</span>`;
+function stockRows(){
+  const days=i=>(i.stock+i.on_order)/i.daily,m=Math.max(...I.items.map(i=>Math.max(days(i),i.rop/i.daily)));
+  return I.items.map(i=>`<div class="row${i.order?' hot':''}"><div>${S(i)}</div><div class="track rel"><i style="width:${days(i)/m*100}%"></i><u style="inset-inline-start:${i.rop/i.daily/m*100}%"></u></div><div class="v">${n(days(i),1)} ${T('يوم','days')} <small>${i.order?T('! اطلب','! order'):T('كافٍ','enough')}</small></div></div>`).join('');
+}
+function todo(){
+  const out=[T(`شغّل الطلبات بهذا الترتيب: `,`Run the orders in this sequence: `)+iso(P.robust.bars.map(b=>b.id).join(' · '))];
+  I.shortages.forEach(s=>{const i=item(s.item),wait=s.arrival>s.hour;
+    const need=T(`${S(i)} ما يكفي الطلب ${iso(s.order)} (ناقص ${n(s.missing)} ${U(i)})، ويبدأ دهانه بعد ${n(s.hour)} ساعة عمل. `,`${S(i)} will not cover order ${iso(s.order)} (${n(s.missing)} ${U(i)} short), due for painting in ${n(s.hour)} working hours. `);
+    out.push((wait?T('<b>استعجل التوريد:</b> ','<b>Expedite supply:</b> '):T('<b>تابع التوريد:</b> ','<b>Watch supply:</b> '))+need+(wait?T(`التوريد يوصل بعد ${n(s.arrival)} ساعة، يعني متأخر.`,`Delivery takes ${n(s.arrival)} hours, which is too late.`):T(`التوريد يوصل قبلها، بعد ${n(s.arrival)} ساعة.`,`Delivery arrives before that, in ${n(s.arrival)} hours.`)))});
+  I.items.filter(i=>i.order).forEach(i=>out.push(T(`<b>اطلب ${n(i.order)} ${U(i)}</b> ${S(i)}، لأن المخزون تحت نقطة إعادة الطلب.`,`<b>Order ${n(i.order)} ${U(i)}</b> of ${S(i).toLowerCase()}; stock is below the reorder point.`)));
+  const a=D.spc.points.find(p=>p.alarm||p.range_alarm);
+  if(a)out.push(T(`<b>افحص عملية الدهان:</b> السماكة خرجت عن المعتاد من العينة ${n(a.n)}.`,`<b>Check the painting process:</b> thickness has been off since sample ${n(a.n)}.`));
+  return out;
 }
 function what(){
   const g=gain(cut);$('#cv').innerHTML=n(cut,0,'%');

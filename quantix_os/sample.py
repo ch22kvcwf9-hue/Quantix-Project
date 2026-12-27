@@ -35,6 +35,17 @@ ORDERS = [
     ("A9", 220, "yellow", 1.1, 56), ("A10", 280, "green", 0.9, 42),
     ("A11", 170, "blue", 1.0, 38), ("A12", 210, "yellow", 1.0, 58),
 ]
+# id, Arabic, English, unit, colour, use per product, unit cost, order cost, holding rate/yr,
+# lead days, lead sd, gross kg on the shelf, tare kg, kg per unit, on order,
+# working days until that order arrives, pack size
+ITEMS = [
+    ("paint_blue", "دهان أزرق", "Blue paint", "kg", "blue", 0.12, 28, 250, 0.25, 4, 1.0, 412, 12, 1, 0, 0, 20),
+    ("paint_green", "دهان أخضر", "Green paint", "kg", "green", 0.12, 30, 250, 0.25, 4, 1.0, 206, 12, 1, 0, 0, 20),
+    ("paint_yellow", "دهان أصفر", "Yellow paint", "kg", "yellow", 0.12, 34, 250, 0.25, 5, 1.0, 82, 12, 1, 400, 3, 20),
+    ("wire", "سلك لحام", "Welding wire", "kg", "", 0.03, 18, 180, 0.22, 6, 1.5, 318, 8, 1, 0, 0, 15),
+    ("bolts", "براغي", "Bolts", "pcs", "", 4, 0.35, 150, 0.22, 3, 0.5, 170, 10, 0.012, 0, 0, 1000),
+    ("carton", "كرتون", "Cartons", "pcs", "", 0.1, 4.5, 120, 0.22, 3, 0.5, 520, 20, 0.4, 0, 0, 50),
+]
 
 
 def write(path, header, rows):
@@ -84,6 +95,20 @@ def generate(folder, seed=7, days=26):
         mean = 80 + (4.5 if g > 20 else 0)
         spc.append((g, *np.round(rng.normal(mean, 4.2, 5), 1)))
     write(folder / "thickness.csv", ["subgroup", "x1", "x2", "x3", "x4", "x5"], spc)
+    write(folder / "items.csv",
+          ["item", "name_ar", "name_en", "unit", "colour", "use_per_unit", "unit_cost", "order_cost",
+           "holding_rate", "lead_days", "lead_sd", "gross_kg", "tare_kg", "unit_kg", "on_order",
+           "on_order_days", "pack"], ITEMS)
+    # Daily use follows the painted units; the colour mix changes from day to day.
+    colours, usage = [i[4] for i in ITEMS if i[4]], []
+    for day, sid, _, _, units, _ in production:
+        if sid != "paint":
+            continue
+        mix = dict(zip(colours, rng.dirichlet([6] * len(colours))))
+        for item in ITEMS:
+            share = mix.get(item[4], 1)
+            usage.append((day, item[0], round(units * share * item[5] * rng.normal(1, 0.04), 1)))
+    write(folder / "usage.csv", ["day", "item", "quantity"], usage)
 
 
 if __name__ == "__main__":
