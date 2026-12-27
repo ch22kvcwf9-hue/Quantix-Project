@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quantix OS</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#060b17;--card:#0a1324;--line:rgba(255,255,255,.1);--muted:#a3abba;--teal:#2dd4d8;--blue:#3987e5;--grey:#4a566c;--bad:#ff8080;--warn:#f0b429;--sans:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box;margin:0;min-width:0}
+body{background:var(--bg);color:#fff;font:400 16px/1.7 var(--sans)}
+header,main,footer{max-width:1120px;margin:auto;padding:0 20px}
+.top{display:flex;justify-content:space-between;align-items:center;padding:18px 0}
+.top a{color:inherit;text-decoration:none;font-weight:600}
+button{font:500 14px/1 var(--sans);color:#fff;background:transparent;border:1px solid var(--grey);border-radius:99px;padding:0 16px;height:40px;cursor:pointer}
+button[aria-pressed=true]{background:#fff;color:var(--bg);border-color:#fff}
+:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
+h1{font-size:clamp(28px,4.4vw,46px);line-height:1.3;font-weight:600;margin:32px 0 12px;max-width:22em;text-wrap:balance}
+h2{font-size:clamp(21px,2.4vw,28px);line-height:1.4;font-weight:600;margin-bottom:6px;text-wrap:balance}
+.sub{color:var(--muted);max-width:62ch}
+.sim{color:var(--warn);font-size:14px;margin-top:12px}
+section{padding:44px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-top:18px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:28px}
+.tiles .card{margin:0}
+.tile b{display:block;font-size:30px;line-height:1.3;font-weight:600}
+.tile>span{color:var(--muted);font-size:14px;display:block;line-height:1.5}
+.n{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.row{display:grid;grid-template-columns:120px 1fr 130px;gap:12px;align-items:center;padding:7px 0}
+.row .track{height:18px}
+.row i{display:block;height:100%;border-radius:4px;border-start-start-radius:0;border-end-start-radius:0;background:var(--grey)}
+.row.hot i{background:var(--blue)}.row.hot{font-weight:600}
+.row .v{font-size:14px;font-variant-numeric:tabular-nums}
+.v small{color:var(--muted);font-size:13px;font-weight:400}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}
+th{color:var(--muted);font-weight:500}
+details{margin-top:14px;font-size:14px}summary{cursor:pointer;color:var(--muted);padding:6px 0}
+svg{display:block;direction:ltr;width:100%}
+svg text{font-family:var(--sans);font-size:12px;fill:var(--muted)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--muted);margin-bottom:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:6px;vertical-align:-1px}
+.what{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+label{display:block;margin-bottom:18px}
+input[type=range]{width:100%;accent-color:var(--blue);height:32px}
+input[type=number]{font:inherit;width:120px;background:var(--bg);color:#fff;border:1px solid var(--grey);border-radius:8px;padding:6px 10px;margin-top:6px;display:block}
+#tip{position:fixed;pointer-events:none;background:#fff;color:#0a1324;border-radius:8px;padding:7px 11px;font-size:13px;line-height:1.55;opacity:0;z-index:9;max-width:240px;white-space:pre-line}
+footer{padding-block:48px;color:var(--muted);font-size:14px}
+@media(max-width:760px){.tiles{grid-template-columns:1fr 1fr}.what{grid-template-columns:1fr}.row{grid-template-columns:78px 1fr 104px;gap:8px}.card{padding:16px}.tile b{font-size:25px}}
+</style>
+</head>
+<body>
+<header><div class="top"><a href="../">QUANTIX OS</a><button id="lang"></button></div></header>
+<main id="app"></main>
+<footer id="foot"></footer>
+<div id="tip" role="status"></div>
+<script>
+const D=/*DATA*/null;
+const COL={blue:'#3987e5',green:'#199e70',yellow:'#c98500'};
+let ar=true,plan='opt',cut=null,margin=8;
+const T=(a,e)=>ar?a:e, $=s=>document.querySelector(s);
+const f=(x,d=0)=>x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const n=(x,d=0,u='')=>`<span class="n">${f(x,d)}${u}</span>`, pc=(x,d=0)=>n(x*100,d,'%');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const R={changeover:['تغيير اللون','Changeover'],breakdown:['أعطال','Breakdown'],cleaning:['تنظيف','Cleaning'],minor:['توقفات قصيرة','Minor stops'],material:['نقص مواد','No material']};
+const C={blue:['أزرق','Blue'],green:['أخضر','Green'],yellow:['أصفر','Yellow']};
+const w=(m,k)=>m[k]?T(...m[k]):k, S=s=>esc(T(s.ar,s.en));
+const st=D.stations,B=st.find(s=>s.id===D.bottleneck),P=D.plans,top1=D.pareto[0];
+// The schedule only informs the what-if when it acts on the bottleneck's main loss.
+const linked=B.id===D.setup_station&&top1.reason==='changeover';
+if(B.id!==D.setup_station)R.changeover=['تجهيز المكينة','Changeover'];
+const setupCut=linked&&P.fifo.setup_min?1-P.opt.setup_min/P.fifo.setup_min:0;
+cut=Math.max(0,Math.round(setupCut*100));
+const hrs=D.planned_min/60;
+const cap=(s,extra)=>s.capacity_per_hour*(s.run_min+extra)/s.run_min;
+function gain(p){
+  const now=B.capacity_per_hour,own=cap(B,top1.minutes*p/100);
+  const next=st.filter(s=>s!==B).reduce((a,s)=>s.capacity_per_hour<a.capacity_per_hour?s:a);
+  const line=Math.min(own,next.capacity_per_hour);
+  return{now,line,units:(line-now)*hrs,limit:own>next.capacity_per_hour?next:null};
+}
+const tile=(v,l)=>`<div class="card tile"><b>${v}</b><span>${l}</span></div>`;
+const row=(name,share,val,hot)=>`<div class="row${hot?' hot':''}"><div>${name}</div><div class="track"><i style="width:${share*100}%"></i></div><div class="v">${val}</div></div>`;
+const table=(h,rows)=>`<div class="scroll"><table><thead><tr>${h.map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const det=(t,b)=>`<details><summary>${t}</summary>${b}</details>`;
+
+function render(){
+  document.documentElement.lang=ar?'ar':'en';document.documentElement.dir=ar?'rtl':'ltr';
+  $('#lang').textContent=ar?'English':'العربية';
+  const mx=Math.max(...st.map(s=>s.capacity_per_hour)),g=gain(cut),q=D.spc,al=q.points.filter(p=>p.alarm);
+  const saved=P.fifo.makespan-P.opt.makespan;
+  $('#app').innerHTML=`
+  <h1>${T(`محطة ${S(B)} تحدد سرعة المصنع كله`,`${S(B)} sets the pace of the whole factory`)}</h1>
+  <p class="sub">${T(`أكبر سبب لتوقفها هو ${w(R,top1.reason)}. إعادة ترتيب الطلبات المفتوحة تنهيها أبكر بـ ${n(saved/60,1)} ساعة، بدون شراء أي معدات.`,`Its largest loss is ${w(R,top1.reason).toLowerCase()}. Re-sequencing the open orders finishes them ${n(saved/60,1)} hours sooner, with no new equipment.`)}</p>
+  <p class="sim">${T(`بيانات محاكاة لمصنع افتراضي، ${D.days} يوم عمل`,`Simulated data for a virtual factory, ${D.days} working days`)}</p>
+  <div class="tiles">
+  ${tile(n(B.capacity_per_hour,1),T('قطعة سليمة في الساعة، طاقة الخط الحالية','good units per hour, current line capacity'))}
+  ${tile(pc(B.oee),T(`كفاءة محطة ${S(B)} الكلية (OEE)`,`${S(B)} OEE`))}
+  ${tile(`${n(P.fifo.late)} ← ${n(P.opt.late)}`.replace('←',ar?'←':'→'),T('طلبات متأخرة، قبل وبعد التحسين','late orders, before and after'))}
+  ${tile(`${n(P.fifo.setups)} ← ${n(P.opt.setups)}`.replace('←',ar?'←':'→'),T('مرات تغيير اللون، قبل وبعد','colour changes, before and after'))}
+  </div>
+
+  <section><h2>${T('القياس: طاقة كل محطة','Measure: capacity of each station')}</h2>
+  <p class="sub">${T('قطع سليمة في الساعة إذا اشتغلت المحطة لحالها. المحطة الأبطأ هي الاختناق، والباقي ينتظرها.','Good units per hour if the station ran on its own. The slowest is the bottleneck; the others wait for it.')}</p>
+  <div class="card">${st.map(s=>row(S(s),s.capacity_per_hour/mx,`${n(s.capacity_per_hour,1)} <small>${T('انتظار','waits')} ${pc(s.waiting_share)}</small>`,s===B)).join('')}
+  ${det(T('تفاصيل OEE','OEE breakdown'),table([T('المحطة','Station'),'OEE',T('التوفر','Availability'),T('الأداء','Performance'),T('الجودة','Quality')],st.map(s=>[S(s),pc(s.oee,1),pc(s.availability,1),pc(s.performance,1),pc(s.quality,1)]))+`<p class="sub" style="margin-top:10px">${T('وقت انتظار المحطات الأخرى مستبعد من OEE ومعروض لحاله.','Time spent waiting on other stations is excluded from OEE and shown separately.')}</p>`)}</div></section>
+
+  <section><h2>${T(`التحليل: ليش تتوقف محطة ${S(B)}؟`,`Analyse: why does ${S(B).toLowerCase()} stop?`)}</h2>
+  <p class="sub">${T(`${w(R,top1.reason)} لحاله يسبب ${pc(top1.cumulative)} من وقت التوقف.`,`${w(R,top1.reason)} alone causes ${pc(top1.cumulative)} of the lost time.`)}</p>
+  <div class="card">${D.pareto.map((p,i)=>row(w(R,p.reason),p.minutes/top1.minutes,`${n(p.minutes/60)} ${T('ساعة','h')} <small>${T('تراكمي','cum.')} ${pc(p.cumulative)}</small>`,!i)).join('')}</div></section>
+
+  <section><h2>${T('التحسين: ترتيب الطلبات','Improve: order sequence')}</h2>
+  <p class="sub">${P.opt.proven?T('الخطة المثلى مثبتة رياضياً: أقل تأخير ممكن، ثم أقصر وقت إنجاز.','The optimal plan is mathematically proven: least possible lateness, then the shortest finish time.'):T('أفضل خطة وُجدت خلال الوقت المحدد، ولم يثبت أنها المثلى.','Best plan found in the time limit; not proven optimal.')}</p>
+  <div class="bar" role="group">${[['fifo',T('حسب وصول الطلب','As received')],['edd',T('الأقرب موعداً','Earliest due')],['opt',T('الخطة المثلى','Optimal')]].map(([k,l])=>`<button data-p="${k}" aria-pressed="${k===plan}">${l}</button>`).join('')}</div>
+  <div class="card"><div class="legend">${Object.keys(COL).filter(k=>P.opt.bars.some(b=>b.colour===k)).map(k=>`<span><i style="background:${COL[k]}"></i>${T('دهان','')} ${w(C,k)}</span>`).join('')}<span>${T('! طلب متأخر','! late order')}</span><span>${T('المحور بالساعات','Axis in hours')}</span></div><div class="scroll" dir="ltr"><div id="gantt" style="min-width:760px"></div></div>
+  ${det(T('جدول الطلبات','Order table'),table([T('الطلب','Order'),T('القطع','Units'),T('اللون','Colour'),T('ينتهي (ساعة)','Ends (h)'),T('الموعد (ساعة)','Due (h)'),T('التأخير (ساعة)','Late (h)')],P[plan].bars.map(b=>[`<span class="n">${esc(b.id)}</span>`,n(b.units),w(C,b.colour),n(b.times.at(-1)[1]/60,1),n(b.due/60,1),b.tardy?n(b.tardy/60,1):'–'])))}</div>
+  <div class="card">${table([T('الخطة','Plan'),T('إنهاء كل الطلبات','All orders done'),T('طلبات متأخرة','Late orders'),T('مجموع التأخير','Total lateness'),T('تغيير اللون','Colour changes')],[['fifo',T('حسب وصول الطلب','As received')],['edd',T('الأقرب موعداً','Earliest due')],['opt',T('الخطة المثلى','Optimal')]].map(([k,l])=>[l,n(P[k].makespan/60,1)+T(' ساعة',' h'),n(P[k].late),n(P[k].tardiness/60,1)+T(' ساعة',' h'),n(P[k].setups)]))}</div></section>
+
+  <section><h2>${T('ماذا لو؟','What if?')}</h2>
+  <p class="sub">${T(`كم يزيد إنتاج الشهر إذا قلّ وقت ${w(R,top1.reason)}؟${linked?` البداية ${n(Math.round(setupCut*100),0,'%')}، وهي نسبة التخفيض في الخطة المثلى، بافتراض أنها تتكرر طول الشهر.`:''}`,`How much more could the month produce if ${w(R,top1.reason).toLowerCase()} time fell?${linked?` It starts at ${n(Math.round(setupCut*100),0,'%')}, the cut achieved by the optimal plan, assuming that holds all month.`:''}`)}</p>
+  <div class="card what"><div><label>${T('تخفيض وقت','Cut in')} ${w(R,top1.reason).toLowerCase()}: <b id="cv"></b><input id="cut" type="range" min="0" max="100" value="${cut}"></label>
+  <label>${T('ربح القطعة (ريال، افتراض تعدّله)','Profit per unit (SAR, your assumption)')}<input id="mg" type="number" min="0" step="0.5" value="${margin}"></label></div><div id="wout" aria-live="polite"></div></div></section>
+
+  <section><h2>${T('الرقابة: سماكة الدهان','Control: paint thickness')}</h2>
+  <p class="sub">${al.length?T(`المخطط أنذر عند العينة ${n(al[0].n)}. مؤشر القدرة Cpk نزل من ${n(q.cpk,2)} إلى ${n(q.cpk_recent,2)} بعدها.`,`The chart raised an alarm at sample ${n(al[0].n)}. Capability (Cpk) fell from ${n(q.cpk,2)} to ${n(q.cpk_recent,2)} afterwards.`):T('العملية مستقرة، بدون إنذارات.','The process is stable, with no alarms.')}</p>
+  <div class="card"><div id="spc"></div>${det(T('جدول القياسات','Measurements table'),table([T('العينة','Sample'),T('المتوسط (ميكرون)','Mean (µm)'),T('المدى','Range'),T('إنذار','Alarm')],q.points.map(p=>[n(p.n),n(p.mean,1),n(p.range,1),p.alarm||p.range_alarm?T('نعم','Yes'):'–'])))}</div></section>`;
+  $('#foot').innerHTML=T('الحسابات بـ Python وOR-Tools. لتحليل مصنع حقيقي، استبدل ملفات CSV في مجلد data وأعد التشغيل.','Computed with Python and OR-Tools. To analyse a real line, replace the CSV files in the data folder and rebuild.');
+  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{plan=b.dataset.p;const y=scrollY;render();scrollTo(0,y);$(`[data-p=${plan}]`).focus({preventScroll:true})});
+  $('#cut').oninput=e=>{cut=+e.target.value;what()};$('#mg').oninput=e=>{margin=Math.max(0,+e.target.value||0);what()};
+  what();draw();
+}
+function what(){
+  const g=gain(cut);$('#cv').innerHTML=n(cut,0,'%');
+  $('#wout').innerHTML=`<div class="tile"><b>+${n(g.units)} ${T('قطعة','units')}</b><span>${T(`زيادة ${pc(g.line/g.now-1,1)} خلال ${D.days} يوم عمل`,`${pc(g.line/g.now-1,1)} more over ${D.days} working days`)}</span></div><div class="tile" style="margin-top:14px"><b>${n(g.units*margin)} ${T('ريال','SAR')}</b><span>${T('ربح إضافي، إذا كل الزيادة تنباع','extra profit, if all of it sells')}</span></div>${g.limit?`<p class="sim">${T(`الاختناق انتقل إلى ${S(g.limit)}، وأي تخفيض زيادة ما يرفع الإنتاج.`,`The bottleneck has moved to ${S(g.limit).toLowerCase()}; cutting further adds no output.`)}</p>`:''}`;
+}
+function draw(){gantt();spc();tips()}
+function gantt(){
+  const el=$('#gantt'),W=Math.max(760,el.clientWidth),L=78,rh=40,p=P[plan],end=Math.max(...Object.values(P).map(x=>x.makespan)),x=t=>L+t/end*(W-L-8),H=st.length*rh+26;
+  let s='';
+  for(let h=0;h<=end/60;h+=10)s+=`<line x1="${x(h*60)}" x2="${x(h*60)}" y1="0" y2="${H-24}" stroke="rgba(255,255,255,.08)"/><text x="${x(h*60)}" y="${H-6}" text-anchor="middle">${h}</text>`;
+  st.forEach((m,i)=>s+=`<text x="${L-10}" y="${i*rh+24}" text-anchor="${ar?'start':'end'}" direction="${ar?'rtl':'ltr'}">${S(m)}</text>`);
+  p.bars.forEach(b=>b.times.forEach(([a,z],i)=>{
+    const ww=Math.max(2,x(z)-x(a)-2),fit=t=>ww>t.length*7+5,lab=[b.id+(b.tardy?'!':''),b.tardy?'!':''].find(fit)||'';
+    const tip=`${b.id} · ${T(st[i].ar,st[i].en)}\n${f(a/60,1)} – ${f(z/60,1)} ${T('ساعة','h')}\n${b.tardy?T('متأخر ','Late by ')+f(b.tardy/60,1)+T(' ساعة',' h'):T('في الموعد','On time')}`;
+    s+=`<g data-tip="${esc(tip)}"><rect x="${x(a)}" y="${i*rh+5}" width="${ww}" height="28" rx="4" fill="${COL[b.colour]||'#4a566c'}"/>${lab?`<text x="${x(a)+ww/2}" y="${i*rh+23}" text-anchor="middle" style="fill:#fff;font-weight:600">${esc(lab)}</text>`:''}</g>`}));
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Gantt">${s}</svg>`;
+}
+function spc(){
+  const el=$('#spc'),q=D.spc,W=el.clientWidth,H=280,L=36,Rr=W<560?64:112,m=q.points.map(p=>p.mean),lo=Math.floor(Math.min(q.lcl,...m)-2),hi=Math.ceil(Math.max(q.ucl,...m)+2);
+  const x=i=>L+(i+.5)/m.length*(W-L-Rr),y=v=>12+(hi-v)/(hi-lo)*(H-44);let s='';
+  [[q.ucl,T('الحد الأعلى','Upper limit'),'UCL'],[q.centre,T('المتوسط','Centre'),'CL'],[q.lcl,T('الحد الأدنى','Lower limit'),'LCL']].forEach(([v,t,sh])=>s+=`<line x1="${L}" x2="${W-Rr}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.35)"/><text x="${W-Rr+8}" y="${y(v)+4}">${W<560?sh:t} ${f(v,1)}</text>`);
+  for(let v=Math.ceil(lo/5)*5;v<=hi;v+=5)s+=`<text x="${L-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  s+=`<polyline fill="none" stroke="#3987e5" stroke-width="2" points="${m.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>`;
+  q.points.forEach((p,i)=>{const bad=p.alarm||p.range_alarm;
+    s+=`<g data-tip="${esc(T('العينة ','Sample ')+p.n+'\n'+f(p.mean,1)+T(' ميكرون',' µm')+(p.alarm?'\n'+T('إنذار: المتوسط انحرف','Alarm: mean has shifted'):p.range_alarm?'\n'+T('إنذار: تذبذب عالٍ داخل العينة','Alarm: high spread within sample'):''))}"><rect x="${x(i)-(W-L-Rr)/m.length/2}" y="0" width="${(W-L-Rr)/m.length}" height="${H-28}" fill="transparent"/><circle cx="${x(i)}" cy="${y(p.mean)}" r="${bad?7:4}" fill="${bad?'#ff8080':'#3987e5'}" stroke="#0a1324" stroke-width="2"/>${bad&&p===q.points.find(k=>k.alarm||k.range_alarm)?`<text x="${x(i)}" y="${y(p.mean)-13}" text-anchor="middle" style="fill:#fff">! ${T('إنذار','Alarm')}</text>`:''}</g>`;
+    if((i+1)%5===0)s+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${p.n}</text>`});
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="X-bar chart">${s}</svg>`;
+}
+function tips(){const t=$('#tip');document.querySelectorAll('[data-tip]').forEach(g=>{g.onpointermove=g.onpointerdown=e=>{t.textContent=g.dataset.tip;t.style.opacity=1;t.style.left=Math.min(e.clientX+14,innerWidth-t.offsetWidth-8)+'px';t.style.top=Math.max(8,e.clientY-t.offsetHeight-12)+'px'};g.onpointerleave=()=>t.style.opacity=0})}
+$('#lang').onclick=()=>{ar=!ar;render()};
+let rw=innerWidth;addEventListener('resize',()=>{if(innerWidth!==rw){rw=innerWidth;draw()}});
+render();
+</script>
+</body>
+</html>

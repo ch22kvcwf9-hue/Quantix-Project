@@ -1,0 +1,6 @@
+station,name_ar,name_en,ideal_cycle_sec
+cut,القص,Cutting,30
+cnc,التشغيل,Machining,40
+weld,اللحام,Welding,38
+paint,الدهان,Painting,40
+pack,التغليف,Packing,24

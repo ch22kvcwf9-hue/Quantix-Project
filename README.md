@@ -10,3 +10,21 @@ A smart-shelf system that monitors inventory in real time through embedded weigh
 - **Project files (poster, slides, report):** https://drive.google.com/drive/folders/1gF06xsQZx03IZ5_NegDMlBI89t9MWyU4
 
 Senior Design Project · Industrial Engineering · Jazan University
+
+---
+
+## Quantix OS
+
+منصة قرارات تشغيلية: تكشف الاختناق، تحلل أسباب التوقف، وتحسب ترتيب الطلبات الأمثل. البيانات الحالية **محاكاة** لمصنع افتراضي.
+
+An operations decision platform following DMAIC: OEE and bottleneck detection, Pareto, SPC, and optimal order sequencing (CP-SAT). The bundled data is **simulated**.
+
+```bash
+pip install -r requirements.txt
+python -m quantix_os.build     # analyse data/*.csv -> platform/index.html
+python -m pytest               # tests, including a brute-force check of the optimiser
+```
+
+Edit `platform/template.html`, not the generated `platform/index.html`. To analyse a real line, replace the files in `data/` keeping the same columns; the painting station (`paint`), its 35-minute colour change and the thickness limits are set at the top of `quantix_os/build.py`. `python -m quantix_os.sample` restores the simulated data.
+
+**Model assumptions:** every order visits all stations in the same sequence; stations run continuously in working hours; first priority is total lateness, second is finish time; processing times use each station's measured efficiency.
